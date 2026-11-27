@@ -1,0 +1,32 @@
+html, body, #root { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
+.app { display: flex; flex-direction: column; height: 100%; }
+.bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #e5e5e5; }
+.pill { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #f1f1f1; }
+.pill.connected { background: #e3f5ea; color: #166534; }
+.pill.disconnected { background: #fde8e8; color: #991b1b; }
+
+.map-wrap { position: relative; flex: 1; }
+.map { position: absolute; inset: 0; }
+
+/* Status panel floats over the map (Leaflet panes use z-index up to ~800) */
+.status-panel {
+  position: absolute; top: 12px; right: 12px; z-index: 1000;
+  width: 290px; background: #fff; border: 1px solid #e5e5e5; border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); font-size: 13px;
+}
+.status-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 10px 12px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 600; text-align: left;
+}
+.status-head .chev { margin-left: auto; color: #888; }
+.status-panel ul { list-style: none; margin: 0; padding: 0 12px 4px; }
+.status-panel li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid #f2f2f2; }
+.status-panel .name { width: 72px; font-weight: 500; }
+.status-panel .detail { color: #666; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-panel .checked { padding: 6px 12px 10px; color: #999; font-size: 11px; }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #c4c4c4; }
+.dot.up { background: #22c55e; }
+.dot.down { background: #ef4444; }
+.dot.unknown { background: #c4c4c4; }
