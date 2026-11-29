@@ -19,11 +19,11 @@ public class StaleDriverCleaner {
     private static final Logger log = LoggerFactory.getLogger(StaleDriverCleaner.class);
     static final long STALE_AFTER_MS = 30_000;
 
-    private final DriverIndex index;
+    private final DriverIndexes indexes;
     private final DriverPresence presence;
 
-    public StaleDriverCleaner(DriverIndex index, DriverPresence presence) {
-        this.index = index;
+    public StaleDriverCleaner(DriverIndexes indexes, DriverPresence presence) {
+        this.indexes = indexes;
         this.presence = presence;
     }
 
@@ -31,7 +31,7 @@ public class StaleDriverCleaner {
     public void removeStaleDrivers() {
         Set<String> stale = presence.staleSince(System.currentTimeMillis() - STALE_AFTER_MS);
         if (stale.isEmpty()) return;
-        index.remove(stale);
+        indexes.removeAll(stale);
         presence.remove(stale);
         log.info("[location] removed {} stale drivers (no ping for {} s)", stale.size(), STALE_AFTER_MS / 1000);
     }

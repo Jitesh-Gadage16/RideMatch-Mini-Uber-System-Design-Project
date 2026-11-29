@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Circle, CircleMarker, MapContainer, TileLayer, Tooltip, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Rectangle, TileLayer, Tooltip, useMapEvents } from "react-leaflet";
 import { io } from "socket.io-client";
 import StatusPanel from "./StatusPanel";
+import IndexPanel from "./IndexPanel";
 
 const GATEWAY_URL = import.meta.env.VITE_GATEWAY_URL ?? "http://localhost:4000";
 const CORE_URL = import.meta.env.VITE_CORE_URL ?? "http://localhost:8080";
@@ -11,12 +12,22 @@ const CITY_CENTER: [number, number] = [40.758, -73.9855];
 const SEARCH_RADIUS_M = 800;
 const SEARCH_LIMIT = 5;
 const SEARCH_REFRESH_MS = 3000;
+const CELLS_REFRESH_MS = 2000;
 
 type Status = "connecting" | "connected" | "disconnected";
 
 type DriverPos = { driverId: string; lat: number; lng: number; heading: number; ts: number };
 type NearbyDriver = { driverId: string; lat: number; lng: number; distanceM: number };
-type NearbyResult = { index: string; tookMs: number; count: number; drivers: NearbyDriver[] };
+type NearbyResult = {
+  index: string;
+  tookMs: number;
+  count: number;
+  indexedDrivers: number;
+  candidatesChecked: number; // -1 = unknown (Redis does it internally)
+  cellsVisited: number;
+  drivers: NearbyDriver[];
+};
+type Cell = { label: string; minLat: number; minLng: number; maxLat: number; maxLng: number; drivers: number };
 type Search = { lat: number; lng: number; result: NearbyResult | null; error: string | null };
 
 /** Captures clicks on the map: a click = "a rider is standing here". */
@@ -38,6 +49,9 @@ export default function App() {
   const [drivers, setDrivers] = useState<DriverPos[]>([]);
   const [search, setSearch] = useState<Search | null>(null);
   const searchPoint = useRef<{ lat: number; lng: number } | null>(null);
+  const [activeIndex, setActiveIndex] = useState<string>("");
+  const [showCells, setShowCells] = useState(false);
+  const [cells, setCells] = useState<Cell[]>([]);
 
   // Live connection to the gateway: latency pings + driver snapshots.
   useEffect(() => {
@@ -80,6 +94,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search?.lat, search?.lng]);
 
+  // When the active index changes, search again so you can compare the answers.
+  useEffect(() => {
+    if (searchPoint.current) void runSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex]);
+
+  // Cell overlay: geohash cells that hold drivers, or every QuadTree leaf.
+  useEffect(() => {
+    if (!showCells) {
+      setCells([]);
+      return;
+    }
+    const load = async () => {
+      try {
+        const res = await fetch(`${CORE_URL}/api/drivers/cells`);
+        if (res.ok) setCells(((await res.json()) as { cells: Cell[] }).cells);
+      } catch {
+        /* core down: keep the last cells */
+      }
+    };
+    void load();
+    const id = setInterval(load, CELLS_REFRESH_MS);
+    return () => clearInterval(id);
+  }, [showCells, activeIndex]);
+
   const pick = (lat: number, lng: number) => {
     searchPoint.current = { lat, lng };
     setSearch({ lat, lng, result: null, error: null });
@@ -114,6 +153,24 @@ export default function App() {
           />
           <ClickToSearch onPick={pick} />
 
+          {cells.map((c, i) => (
+            <Rectangle
+              key={`${c.label}-${i}-${c.minLat}-${c.minLng}`}
+              bounds={[
+                [c.minLat, c.minLng],
+                [c.maxLat, c.maxLng],
+              ]}
+              interactive={false}
+              pathOptions={{
+                color: "#7c3aed",
+                weight: 1,
+                opacity: 0.6,
+                // darker = more drivers in this cell
+                fillOpacity: c.drivers === 0 ? 0 : Math.min(0.06 + c.drivers / 120, 0.35),
+              }}
+            />
+          ))}
+
           {search && (
             <>
               <Circle
@@ -145,12 +202,14 @@ export default function App() {
                   fillOpacity: 0.9,
                 }}
               >
+                {/* key: react-leaflet can't switch a tooltip to "permanent" after it's created,
+                    so a different key makes React create a fresh tooltip when the rank changes */}
                 {r ? (
-                  <Tooltip permanent direction="right" offset={[8, 0]} className="rank-tip">
+                  <Tooltip key="rank" permanent direction="right" offset={[8, 0]} className="rank-tip">
                     #{r}
                   </Tooltip>
                 ) : (
-                  <Tooltip direction="top">{d.driverId}</Tooltip>
+                  <Tooltip key="id" direction="top">{d.driverId}</Tooltip>
                 )}
               </CircleMarker>
             );
@@ -158,6 +217,7 @@ export default function App() {
         </MapContainer>
 
         <StatusPanel />
+        <IndexPanel showCells={showCells} onShowCellsChange={setShowCells} onActiveChange={setActiveIndex} />
 
         {search && (
           <div className="nearby-panel">
@@ -171,6 +231,11 @@ export default function App() {
               <>
                 <div className="nearby-meta">
                   {search.result.count} within {SEARCH_RADIUS_M} m · {search.result.index} · {search.result.tookMs} ms
+                </div>
+                <div className="nearby-meta">
+                  {search.result.candidatesChecked < 0
+                    ? `Redis checked ? of ${search.result.indexedDrivers} drivers`
+                    : `checked ${search.result.candidatesChecked} of ${search.result.indexedDrivers} drivers in ${search.result.cellsVisited} cells`}
                 </div>
                 <ol>
                   {search.result.drivers.map((d) => (

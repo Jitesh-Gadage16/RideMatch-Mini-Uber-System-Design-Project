@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
- * Reads every driver ping from Kafka and keeps the DriverIndex up to date.
+ * Reads every driver ping from Kafka and keeps every DriverIndex up to date.
  *
  * groupId "location": every instance of the core joins this ONE group, so Kafka splits the
  * 12 partitions of driver-location between them (that is how this scales out).
@@ -24,7 +24,7 @@ public class LocationConsumer {
     private static final Logger log = LoggerFactory.getLogger(LocationConsumer.class);
 
     private final ObjectMapper mapper;
-    private final DriverIndex index;
+    private final DriverIndexes indexes;
     private final DriverPresence presence;
 
     private final LongAdder processed = new LongAdder();
@@ -32,9 +32,9 @@ public class LocationConsumer {
     private final LongAdder malformed = new LongAdder();
     private volatile double pingsPerSec = 0;
 
-    public LocationConsumer(ObjectMapper mapper, DriverIndex index, DriverPresence presence) {
+    public LocationConsumer(ObjectMapper mapper, DriverIndexes indexes, DriverPresence presence) {
         this.mapper = mapper;
-        this.index = index;
+        this.indexes = indexes;
         this.presence = presence;
     }
 
@@ -53,7 +53,7 @@ public class LocationConsumer {
             outOfOrder.increment();
             return;
         }
-        index.upsert(ping.driverId(), ping.lat(), ping.lng());
+        indexes.upsertAll(ping.driverId(), ping.lat(), ping.lng()); // every index, so they can be compared
         processed.increment();
     }
 
@@ -62,8 +62,8 @@ public class LocationConsumer {
         long n = processed.sumThenReset();
         pingsPerSec = n / 10.0;
         if (n > 0) {
-            log.info("[location] {} pings/s -> {} | indexed drivers={} | out-of-order skipped={} malformed={}",
-                    pingsPerSec, index.name(), index.size(), outOfOrder.sum(), malformed.sum());
+            log.info("[location] {} pings/s | active index={} drivers={} | out-of-order skipped={} malformed={}",
+                    pingsPerSec, indexes.active().name(), indexes.active().size(), outOfOrder.sum(), malformed.sum());
         }
     }
 

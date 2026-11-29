@@ -40,3 +40,12 @@ management:
   endpoint:
     health:
       show-details: always
+
+# --- RideMatch settings ---
+ridematch:
+  index:
+    # Which index answers searches: redis-geo | geohash-6 | quadtree-32
+    # (switchable at runtime from the map; this is the value after a restart)
+    active: redis-geo
+    geohash-precision: 6     # 6 = cells of ~611 m x 926 m in New York
+    quadtree-capacity: 32    # a leaf splits when it holds more than 32 drivers
