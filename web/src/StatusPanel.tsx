@@ -19,8 +19,10 @@ type GatewayHealth = {
   kafka: string;
   connectedClients: number;
   clientsByRole?: Record<string, number>;
+  pipeline?: { pingsInPerSec: number; producedPerSec: number; consumedPerSec: number; droppedLast10s: number };
 };
 type CoreHealth = Record<string, string>; // { postgres: "up (...)", redis: "...", kafka: "..." }
+type LocationStats = { index: string; indexedDrivers: number; activeDrivers: number; pingsPerSec: number };
 
 async function fetchJson<T>(url: string): Promise<{ data: T; ms: number }> {
   const controller = new AbortController();
@@ -47,9 +49,10 @@ function parseCoreValue(value: string | undefined): { state: State; detail: stri
 }
 
 async function checkAll(): Promise<Row[]> {
-  const [gw, core] = await Promise.allSettled([
+  const [gw, core, loc] = await Promise.allSettled([
     fetchJson<GatewayHealth>(`${GATEWAY_URL}/health`),
     fetchJson<CoreHealth>(`${CORE_URL}/api/health`),
+    fetchJson<LocationStats>(`${CORE_URL}/api/drivers/stats`),
   ]);
 
   const rows: Row[] = [];
@@ -79,10 +82,24 @@ async function checkAll(): Promise<Row[]> {
     rows.push({
       name: "Simulator",
       state: drivers > 0 ? "up" : "unknown",
-      detail: drivers > 0 ? `${drivers} drivers connected` : "not running",
+      detail: drivers > 0
+        ? `${drivers} drivers · ${gw.value.data.pipeline?.producedPerSec ?? 0} pings/s to Kafka`
+        : "not running",
     });
   } else {
     rows.push({ name: "Simulator", state: "unknown", detail: "gateway is down" });
+  }
+
+  // Phase 1: proves the whole pipeline (sim -> gateway -> Kafka -> core -> Redis) works.
+  if (loc.status === "fulfilled") {
+    const s = loc.value.data;
+    rows.push({
+      name: "Location",
+      state: s.indexedDrivers > 0 ? "up" : "unknown",
+      detail: `${s.indexedDrivers} in ${s.index} · ${s.pingsPerSec} pings/s`,
+    });
+  } else {
+    rows.push({ name: "Location", state: "unknown", detail: "core is down" });
   }
 
   return rows;
@@ -110,7 +127,7 @@ export default function StatusPanel() {
     };
   }, []);
 
-  const allUp = rows.length > 0 && rows.filter((r) => r.name !== "Simulator").every((r) => r.state === "up");
+  const allUp = rows.length > 0 && rows.filter((r) => r.name !== "Simulator" && r.name !== "Location").every((r) => r.state === "up");
 
   return (
     <div className="status-panel">

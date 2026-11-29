@@ -2,6 +2,14 @@
 /Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/common/HealthController.java
 /Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/common/Topics.java
 /Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/common/package-info.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/DriverIndex.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/DriverPresence.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/LocationConsumer.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/LocationController.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/LocationPing.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/NearbyDriver.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/RedisGeoIndex.java
+/Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/StaleDriverCleaner.java
 /Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/location/package-info.java
 /Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/matching/package-info.java
 /Users/jiteshgadage/Documents/Projects/RideMatch-Mini-Uber-System-Design-Project/core/src/main/java/com/ridematch/pricing/package-info.java
